@@ -544,7 +544,7 @@ section h3{font-weight:600}
       <a href="#reglementation">Foncier &amp; lois</a>
       <a href="#synthese">Note de synthèse</a>
       <a href="#sources">Sources</a>
-      <a href="#abonnement">Abonnement</a>
+      <a href="#regIntro">Inscription</a>
     </nav>
     <button class="btn access" id="accessBtn" type="button" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span id="accessLbl">Espace abonné</span></button>
     <button class="btn primary" id="shareBtn" type="button" aria-haspopup="dialog">
@@ -601,7 +601,7 @@ section h3{font-weight:600}
         <p class="lede">Prix au m² par commune, programmes de logements, grands chantiers, textes fonciers et indicateurs macroéconomiques. Chaque information est datée et renvoie à sa source officielle ou publique.</p>
         <div class="hero-actions">
           <a class="btn accent" href="#synthese">Lire la note de synthèse</a>
-          <a class="btn" href="#abonnement">S'abonner</a>
+          <a class="btn" href="#regIntro">S'inscrire</a>
         </div>
       </div>
     </div>
@@ -845,7 +845,7 @@ section h3{font-weight:600}
             <span class="fld-err" role="alert">Indiquez votre nom et prénoms.</span>
           </label>
           <label for="r-org"><span class="lt">Structure / profession <span class="req" aria-hidden="true">*</span></span>
-            <input id="r-org" name="org" required aria-required="true" placeholder="ex. Notaire, SCI, banque, diaspora">
+            <input id="r-org" name="org" autocomplete="organization" required aria-required="true" placeholder="ex. Notaire, SCI, banque, diaspora">
             <span class="fld-err" role="alert">Indiquez votre structure ou profession.</span>
           </label>
           <label for="r-mail"><span class="lt">E-mail <span class="req" aria-hidden="true">*</span></span>
@@ -862,7 +862,7 @@ section h3{font-weight:600}
           </label>
           <p class="req-note" id="reqNote"><span class="req" aria-hidden="true">*</span> Champs obligatoires</p>
           <div class="full" style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <button class="btn accent" type="submit">Valider mon inscription</button>
+            <button class="btn accent" type="submit">Envoyer mon inscription</button>
             <span class="toast" id="regMsg" role="status"></span>
           </div>
         </form>
@@ -875,7 +875,7 @@ section h3{font-weight:600}
           <p class="mail-alt">Votre messagerie n'est pas Gmail ? <a id="mailAlt" href="#regBlock" aria-disabled="true">Ouvrir mon application mail</a></p>
           <p style="font-size:.86rem">Adressez-la à :</p>
           <span class="contact" id="contactMail2">veille.immoci@gmail.com</span>
-          <p style="font-size:.8rem;color:var(--muted)">Si votre messagerie ne s'ouvre pas, copiez l'adresse ci-dessus et envoyez-y le texte de la demande. Un accusé de réception automatique vous est adressé dès réception. Aucun paiement n'est demandé sur cette page.</p>
+          <p style="font-size:.8rem;color:var(--muted)">Votre inscription est transmise directement à la rédaction. En cas de souci, copiez l'adresse ci-dessus et envoyez-y le texte de la demande. Aucun paiement n'est demandé sur cette page.</p>
         </div>
       </div>
       <div class="join" id="join">
@@ -905,7 +905,7 @@ section h3{font-weight:600}
 <footer>
   <div class="wrap">
     <span>© 2026 Oan – Tous droits réservés</span>
-    <span><a href="#droits">Droits et conditions d'utilisation</a> · <a href="#sources">Sources</a> · <a href="#abonnement">Abonnement</a></span>
+    <span><a href="#droits">Droits et conditions d'utilisation</a> · <a href="#sources">Sources</a> · <a href="#regIntro">Inscription</a></span>
   </div>
   <div class="wrap">
     <details class="rights" id="droits">
@@ -3951,13 +3951,20 @@ section{position:relative}
     setTimeout(function(){ pend.forEach(function(el){ if (el.classList.contains('rv-pre')){ el.classList.add('rv-on'); el.classList.remove('rv-pre'); } }); }, 6000);
   }
 
-  /* ---------- Inscription ---------- */
+  /* ---------- Inscription (v36 : envoi direct, sans ouvrir la messagerie) ---------- */
   var form = $('regForm'); if (!form) return;
   var out = $('regOut'), msg = $('regMsg'), pre = $('reqText'), send = $('mailReq'), join = $('join'), jbtn = $('joinBtn'), jin = $('joinIn');
   var F = {name: $('r-name'), org: $('r-org'), mail: $('r-mail'), tel: $('r-tel'), need: $('r-need')};
   var REQ = {name: 'Indiquez votre nom et prénoms.', org: 'Indiquez votre structure ou profession.', mail: 'Indiquez une adresse e-mail valide (ex. nom@exemple.com).', tel: 'Numéro ivoirien : 10 chiffres (ex. 07 09 12 57 07). Hors Côte d\'Ivoire : commencez par +indicatif du pays.'};
-  var PRE0 = 'Remplissez le formulaire puis cliquez sur « Valider mon inscription » : votre demande apparaîtra ici, prête à être envoyée.';
-  var valid = false;
+  var PRE0 = 'Remplissez le formulaire puis touchez « Envoyer mon inscription » : elle est transmise directement à la rédaction, sans ouvrir votre messagerie.';
+  var ENDPOINT = 'https://formsubmit.co/ajax/' + MAIL;
+  var MOBILE = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ''));
+  var valid = false, busy = false;
+  var sbtn = form.querySelector('button[type="submit"]');
+  var fbBox = send ? send.parentElement : null, altP = $('mailAlt') ? $('mailAlt').parentElement : null;
+  function showFallback(on){ if (fbBox) fbBox.hidden = !on; if (altP) altP.hidden = !on; }
+  pre.textContent = PRE0; showFallback(false);
+  if (F.org && !F.org.getAttribute('autocomplete')) F.org.setAttribute('autocomplete', 'organization');
 
   function phoneOk(raw){
     var s = String(raw).trim().replace(/[\s.\-()]/g, '');
@@ -3965,11 +3972,11 @@ section{position:relative}
     if (s.indexOf('00') === 0) s = '+' + s.slice(2);
     if (s.charAt(0) === '+'){
       var d = s.slice(1);
-      if (!/^[1-9]\d{7,14}$/.test(d)) return false;           /* E.164 : indicatif + numéro, 8 à 15 chiffres */
-      if (d.indexOf('225') === 0) return d.length === 13;      /* +225 : 10 chiffres derrière l'indicatif */
+      if (!/^[1-9]\d{7,14}$/.test(d)) return false;
+      if (d.indexOf('225') === 0) return d.length === 13;
       return true;
     }
-    return /^\d{10}$/.test(s);                                  /* Côte d'Ivoire : 10 chiffres exactement */
+    return /^\d{10}$/.test(s);
   }
   function mailOk(v){ return /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(v) && v.indexOf('..') < 0; }
   function check(k){
@@ -3981,9 +3988,10 @@ section{position:relative}
     return ok;
   }
   function gmailUrl(su, bd){ return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(MAIL) + '&su=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(bd); }
+  function mailtoUrl(su, bd){ return 'mailto:' + MAIL + '?subject=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(bd); }
   function lockSend(){ valid = false; out.classList.remove('ready'); send.setAttribute('aria-disabled', 'true'); send.setAttribute('href', '#regBlock'); send.removeAttribute('target'); var al = $('mailAlt'); if (al){ al.setAttribute('aria-disabled', 'true'); al.setAttribute('href', '#regBlock'); } }
   Object.keys(REQ).forEach(function(k){
-    F[k].addEventListener('input', function(){ if (F[k].closest('label').classList.contains('bad')) check(k); lockSend(); });
+    F[k].addEventListener('input', function(){ if (F[k].closest('label').classList.contains('bad')) check(k); if (valid){ lockSend(); showFallback(false); pre.textContent = PRE0; } });
     F[k].addEventListener('blur', function(){ if (F[k].value) check(k); });
   });
   function say(t, cls){ msg.className = 'toast ' + (cls || ''); msg.textContent = t; }
@@ -4005,41 +4013,76 @@ section{position:relative}
     }
     return true;
   }
+  /* Secours : messagerie du visiteur (application mail native sur smartphone, Gmail web sur ordinateur) */
   function prepare(){
     var t = text(); pre.textContent = t;
     var su = 'Inscription gratuite – Veille Immobilière', bd = t.replace(/^Objet : .*\n\n/, '');
-    send.href = gmailUrl(su, bd); send.setAttribute('target', '_blank'); send.setAttribute('rel', 'noopener');
-    var al = $('mailAlt'); if (al){ al.href = 'mailto:' + MAIL + '?subject=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(bd); al.setAttribute('aria-disabled', 'false'); }
+    var al = $('mailAlt');
+    if (MOBILE){
+      send.href = mailtoUrl(su, bd); send.removeAttribute('target');
+      if (al){ al.href = gmailUrl(su, bd); al.setAttribute('target', '_blank'); al.setAttribute('rel', 'noopener'); al.textContent = 'Ouvrir Gmail dans le navigateur'; if (al.previousSibling && al.previousSibling.nodeType === 3) al.previousSibling.textContent = 'Votre application mail ne s\'ouvre pas ? '; }
+    } else {
+      send.href = gmailUrl(su, bd); send.setAttribute('target', '_blank'); send.setAttribute('rel', 'noopener');
+      if (al) al.href = mailtoUrl(su, bd);
+    }
+    if (al) al.setAttribute('aria-disabled', 'false');
     send.setAttribute('aria-disabled', 'false');
     out.classList.add('ready'); valid = true;
   }
+  function data(){ return {name: F.name.value.trim(), org: F.org.value.trim(), mail: F.mail.value.trim(), tel: F.tel.value.trim(), need: F.need.value.trim(), ts: Date.now()}; }
+  function directSend(r){
+    var body = {
+      'Nom et prénoms': r.name, 'Structure / profession': r.org, 'E-mail': r.mail, 'Téléphone / WhatsApp': r.tel,
+      'Centres d\'intérêt': r.need || '—', 'Page': location.href.split('#')[0],
+      email: r.mail, _replyto: r.mail, _subject: 'Nouvelle inscription – Veille Immobilière – ' + r.name,
+      _template: 'table', _captcha: 'false'
+    };
+    var ctl = ('AbortController' in window) ? new AbortController() : null, tm = setTimeout(function(){ if (ctl) ctl.abort(); }, 20000);
+    return fetch(ENDPOINT, {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined})
+      .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(d){ clearTimeout(tm); if (!res.ok || String(d.success) !== 'true') throw new Error(d.message || ('HTTP ' + res.status)); return d; }); },
+            function(e){ clearTimeout(tm); throw e; });
+  }
+  function setBusy(on){ busy = on; if (sbtn){ sbtn.disabled = on; sbtn.textContent = on ? 'Envoi en cours…' : 'Envoyer mon inscription'; } form.setAttribute('aria-busy', on ? 'true' : 'false'); }
+  if (sbtn) sbtn.textContent = 'Envoyer mon inscription';
+  function sent(r){
+    saveReg(r);
+    form.reset();
+    Object.keys(F).forEach(function(k){ var l = F[k].closest('label'); l.classList.remove('bad'); F[k].removeAttribute('aria-invalid'); });
+    lockSend(); showFallback(false);
+    pre.textContent = 'Merci ' + r.name + ' : votre inscription a bien été transmise à la rédaction de la Veille Immobilière.\n\nNous vous contacterons au ' + r.tel + ' ou à l\'adresse ' + r.mail + '.';
+    out.classList.add('ready', 'is-sent');
+    say('Inscription envoyée. Merci ! La rédaction vous recontacte rapidement.', 'ok');
+  }
   form.addEventListener('submit', function(e){
     e.preventDefault();
+    if (busy) return;
     if (!validate()) return;
-    prepare();
-    say('Inscription validée. Cliquez sur « Envoyer par Email » pour l\'adresser à la rédaction.', 'ok');
-    out.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'nearest'});
+    var r = data();
+    setBusy(true); say('Envoi de votre inscription…', '');
+    directSend(r).then(function(){ setBusy(false); sent(r); out.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'nearest'}); },
+      function(){
+        setBusy(false); prepare(); showFallback(true);
+        say('L\'envoi direct n\'a pas abouti (connexion ?). Touchez « Envoyer par Email » : votre messagerie s\'ouvre avec la demande prête.', 'bad');
+        out.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'nearest'});
+      });
   });
 
-  /* Après l'envoi : tous les champs reviennent à zéro */
+  /* Secours : après ouverture de la messagerie, tout revient à zéro */
   function resetAll(){
     form.reset();
     Object.keys(F).forEach(function(k){ var l = F[k].closest('label'); l.classList.remove('bad'); F[k].removeAttribute('aria-invalid'); });
-    pre.textContent = PRE0; lockSend();
-    say('Demande transmise à votre messagerie : il ne reste qu\'à envoyer le message. « Je m\'abonne » est maintenant déverrouillé : choisissez votre formule plus bas. Un accusé de réception automatique vous sera adressé dès réception.', 'ok');
-    setReady(true);
-    join.classList.add('just-unlocked'); setTimeout(function(){ join.classList.remove('just-unlocked'); }, 3600);
+    pre.textContent = PRE0; lockSend(); showFallback(false);
+    say('Demande transmise à votre messagerie : il ne reste qu\'à envoyer le message. Merci !', 'ok');
   }
   function onSend(e){
     var b = e.currentTarget;
     if (b.getAttribute('aria-disabled') === 'true' || !valid){
       e.preventDefault();
-      if (validate()){ prepare(); say('Inscription validée. Cliquez à nouveau pour ouvrir votre messagerie.', 'ok'); }
+      if (validate()){ prepare(); say('Demande prête. Touchez à nouveau pour ouvrir votre messagerie.', 'ok'); }
       return;
     }
-    /* données revalidées juste avant d'ouvrir la messagerie */
     if (!validate()){ e.preventDefault(); return; }
-    saveReg({name: F.name.value.trim(), org: F.org.value.trim(), mail: F.mail.value.trim(), tel: F.tel.value.trim(), need: F.need.value.trim(), ts: Date.now()});
+    saveReg(data());
     setTimeout(resetAll, 700);
   }
   send.addEventListener('click', onSend);
@@ -4062,10 +4105,10 @@ section{position:relative}
   function clearReg(){ REG = null; try { localStorage.removeItem(REGKEY); } catch(e){} try { sessionStorage.removeItem(REGKEY); } catch(e){} }
   REG = loadReg();
 
-  /* Bande « Je m'abonne » : active pour le Fondateur et pour tout inscrit ayant envoyé sa demande */
+  /* Bande « Je m'abonne » : verrouillée, ouverte uniquement au Fondateur (v36) */
   var de = document.documentElement;
   function isFounder(){ return de.getAttribute('data-vi-role') === 'founder'; }
-  function canJoin(){ return isFounder() || !!REG; }
+  function canJoin(){ return isFounder(); }
   function showRef(){
     var box = $('viRef');
     if (!box){ box = document.createElement('p'); box.id = 'viRef'; box.className = 'vi-ref'; jin.insertBefore(box, jin.firstChild); }
@@ -4075,18 +4118,15 @@ section{position:relative}
     var b = document.createElement('b'); b.textContent = 'Références de votre inscription : ';
     box.appendChild(b);
     box.appendChild(document.createTextNode([REG.name, REG.org, REG.mail, REG.tel].filter(Boolean).join(' · ')));
-    var x = document.createElement('button'); x.type = 'button'; x.className = 'vi-ref-x'; x.textContent = 'Modifier';
-    x.addEventListener('click', function(){
-      clearReg(); setReady(canJoin());
-      $('regBlock').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'center'});
-      setTimeout(function(){ F.name.focus({preventScroll: true}); }, reduce ? 0 : 450);
-    });
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'vi-ref-x'; x.textContent = 'Effacer';
+    x.addEventListener('click', function(){ clearReg(); showRef(); patchPlans(); });
     box.appendChild(x);
   }
   function setReady(on){
     join.classList.toggle('is-ready', on);
-    $('joinSub').textContent = on ? 'Choisissez votre formule et réglez par Wave' : 'Envoyez d\'abord votre inscription gratuite';
-    var bd = jbtn.querySelector('.j-badge'); if (bd) bd.textContent = isFounder() ? 'Fondateur' : (REG ? 'Inscrit' : 'Après inscription');
+    join.classList.toggle('vi-locked', !on);
+    $('joinSub').textContent = on ? 'Choisissez votre formule et réglez par Wave' : 'Espace verrouillé, réservé au Fondateur';
+    var bd = jbtn.querySelector('.j-badge'); if (bd) bd.textContent = on ? 'Fondateur ✓' : 'Fondateur';
     jbtn.setAttribute('aria-disabled', on ? 'false' : 'true');
     if (!on) openJoin(false);
     showRef(); patchPlans();
@@ -4100,12 +4140,11 @@ section{position:relative}
   if ('MutationObserver' in window) new MutationObserver(function(){ setReady(canJoin()); }).observe(de, {attributes: true, attributeFilter: ['data-vi-role']});
   jbtn.addEventListener('click', function(){
     if (!canJoin()){
-      say('Envoyez d\'abord votre inscription gratuite (bouton « Envoyer par Email ») : « Je m\'abonne » se déverrouille juste après.', 'bad');
-      var tgt = document.getElementById('regBlock');
-      tgt.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'center'});
-      var first = Object.keys(REQ).filter(function(k){ return !F[k].value.trim(); })[0] || 'name';
-      setTimeout(function(){ F[first].focus({preventScroll: true}); }, reduce ? 0 : 450);
-      if (!reduce){ form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); }
+      if (!reduce){ join.classList.remove('shake'); void join.offsetWidth; join.classList.add('shake'); }
+      var jm = $('joinLockMsg');
+      if (!jm){ jm = document.createElement('p'); jm.id = 'joinLockMsg'; jm.className = 'vi-lockmsg'; jm.setAttribute('role', 'status'); join.insertBefore(jm, jbtn.nextSibling); }
+      jm.textContent = 'Espace réservé au Fondateur : identifiez-vous avec votre code via le bouton « Fondateur / Accès » en haut de page.';
+      clearTimeout(jm._t); jm.hidden = false; jm._t = setTimeout(function(){ jm.hidden = true; }, 6000);
       return;
     }
     openJoin(!join.classList.contains('open'));
@@ -4159,6 +4198,8 @@ section{position:relative}
   [].forEach.call(document.querySelectorAll('a[href="#abonnement"][data-plan]'), function(){});
 })();
 </script>
+<style id="vi-v36-css">#regIntro{scroll-margin-top:var(--vi-hdr,150px)}#regOut.is-sent pre{border-color:color-mix(in srgb,var(--accent,#2f8f6b) 55%,transparent);color:inherit}.join.vi-locked .join-btn{cursor:not-allowed}.vi-lockmsg{margin:10px 4px 0;font-size:.9rem;color:var(--gold,#c98a2b);font-weight:600}.join.shake{animation:viShake .45s}@keyframes viShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}@media (max-width:760px){#regForm input,#regForm textarea{font-size:16px}}.vi-mreg{display:none}@media (max-width:760px){.vi-mreg{display:inline-flex;align-items:center;margin-left:auto;margin-right:8px;padding:9px 14px;border-radius:999px;background:#fff;color:#0d1b16;font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.25)}}@media (max-width:400px){.vi-mreg{padding:8px 11px;font-size:.82rem;margin-right:6px}.top .brand b{font-size:1rem}}@media (max-width:380px){.top .brand b{display:none}}</style>
+<script id="vi-v36-js">(function(){try{var tw=document.querySelector('.top > .wrap'),ab=document.getElementById('accessBtn');if(tw&&!document.querySelector('.vi-mreg')){var mr=document.createElement('a');mr.className='vi-mreg';mr.href='#regIntro';mr.textContent='Inscription';if(ab&&ab.parentNode===tw)tw.insertBefore(mr,ab);else tw.appendChild(mr);}var hd=function(){var t=document.querySelector('.top'),f=document.querySelector('.freshbar'),h=0;[t,f].forEach(function(el){if(!el)return;var cs=getComputedStyle(el);if(cs.position==='sticky'||cs.position==='fixed'){var r=el.getBoundingClientRect();h=Math.max(h,r.bottom);}});document.documentElement.style.setProperty('--vi-hdr',(Math.round(h)+16)+'px');};hd();addEventListener('resize',hd);addEventListener('load',hd);var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;var go=function(sm){var t=document.getElementById('regIntro');if(!t)return;t.classList.add('rv-on','vi-in');t.classList.remove('rv-pre');var y=0,el=t;while(el){y+=el.offsetTop;el=el.offsetParent;}var h=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--vi-hdr'))||150;window.scrollTo({top:Math.max(0,y-h),behavior:(sm&&!rm)?'smooth':'auto'});if(history.replaceState)history.replaceState(null,'','#regIntro');if(sm)setTimeout(function(){go(false);},900);};if(location.hash==='#regIntro')addEventListener('load',function(){setTimeout(function(){go(false);},300);});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href="#regIntro"]');if(!a)return;e.preventDefault();e.stopPropagation();hd();var n=document.querySelector('.nav');if(n&&n.classList)n.classList.remove('open');go(true);},true);}catch(e){}})();</script>
 <script id="vi-v35-js">
 (function(){
   try{
